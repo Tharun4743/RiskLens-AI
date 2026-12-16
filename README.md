@@ -29,6 +29,40 @@ flowchart LR
 
 ---
 
+## Existing Solutions & Critical Gaps
+
+- **Opaque Black-Box Scoring:** Traditional ML-based fraud/AML tools output risk scores without traceable transaction-level justification, making analyst triage and regulatory audits difficult.
+- **Unverified LLM Narratives:** Naive generative AI wrappers can hallucinate transaction IDs, amounts, or findings when summarizing financial ledgers without strict schema and citation validation.
+- **Siloed Rule Alerts:** Legacy rule engines trigger isolated alerts without correlating multi-rule behavioral shifts (e.g., new payee bursts combined with odd-hours transfers) into a single incident dossier.
+
+## Proposed Solution
+
+RiskLens AI separates **deterministic Python risk evaluation** from **evidence-grounded generative AI narration**:
+1. **Deterministic Evaluation (`src/engine/`):** Computes per-customer statistical baselines (`baseline.py`), evaluates rules `R001`–`R004` (`rules.py`), clusters correlated events (`correlation.py`), and calculates an interpretable `0–100` priority score (`scoring.py`).
+2. **Evidence-First Grounding (`src/evidence/` & `src/ai/`):** Packages verified transaction and finding IDs into an evidence packet, then uses `google-genai` (`gemini-2.5-flash`) with Pydantic structured schemas, citation validation, and automatic deterministic fallback.
+3. **Analyst Workbench & Dossier Export (`frontend/` & `src/utils/pdf_generator.py`):** Provides a React 18 + TypeScript dashboard with Recharts analytics, Evidence and Analyst Chat drawers, and ReportLab PDF dossier export.
+
+## Technical Approach & System Architecture
+
+```mermaid
+flowchart TD
+    UI["React 18 + TypeScript Workbench (Recharts, Evidence & Chat Drawers)"] --> API["FastAPI REST API (Customers, Transactions, Investigations, Reports)"]
+    API --> Baseline["Behavioral Baseline Profiler (Pandas & NumPy)"]
+    Baseline --> Rules["Deterministic Rule Engine (R001-R004)"]
+    Rules --> Corr["Correlated Incident Clustering & Priority Scoring (0-100)"]
+    Corr --> Evidence["Evidence Packet Builder (Source-Traceable Citations)"]
+    Evidence --> AI["Google GenAI (Gemini 2.5 Flash) + Citation Validator & Fallback"]
+    API --> PDF["ReportLab PDF Dossier Exporter"]
+    API --> DB["SQLAlchemy 2.0 ORM (Supabase PostgreSQL / SQLite)"]
+```
+
+## Impact
+
+- **Audit-Ready Transparency:** Every AI-generated summary and analyst chat response is validated against source transaction and finding IDs, with deterministic fallback ensuring zero ungrounded claims.
+- **Faster Analyst Triage:** Correlated incident clustering and `0–100` priority scoring (`NORMAL`, `LOW`, `MODERATE`, `HIGH`) consolidate multi-rule anomalies into actionable dossiers (`REP-INV-XXXX`) ready for SAR/compliance review.
+
+---
+
 ## ✨ Key Features
 
 - **Deterministic Behavioral Baseline & Rule Engine (`R001`–`R004`)**: Computes per-customer statistical profiles (median, 95th percentile, typical active hours, and channel mix) via Pandas/NumPy and evaluates four deterministic rules—Unusually Large Transfer (`R001`), New Payee Burst (`R002`), Odd-Hours Activity (`R003`), and Behavioural Pattern Break (`R004`)—while filtering recurring regular payments.
